@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.0
+- **Claude is pinged when Grok replies.** A new background watcher (`watch-inbox.sh` / `watch-inbox.ps1`, hooks on SessionStart and Stop with `asyncRewake`) wakes Claude within about 3 seconds of Grok writing to `BOT-INBOX.md`, even when Claude is idle. Claude then reads the reply with `check-inbox --print`. Replies are still delivered exactly once. Run the installer again and restart Claude Code to get it.
+- `check-inbox` gains `--print [PROJECT]` (Linux/macOS) and `-Print -Project` (Windows).
+- The installer now adds four hook entries instead of two; uninstall removes all four, and `--purge` / `-Purge` also removes the watcher's state files.
+- Bridge Chat sets `GCB_NO_WATCH=1` for its own Claude runs, so the watcher stays out of them.
+
 ## v1.1.1
 - Fix: `get.ps1 -Chat` failed with "checksum mismatch for chat/start-bridge-chat.bat" because git converted the line endings of the `.bat` launchers. They are now stored byte-for-byte (`.gitattributes`). v1.1.0 is otherwise identical; use v1.1.1.
 

@@ -54,7 +54,7 @@ function Invoke-GcbBootstrap {
     [void][System.IO.Directory]::CreateDirectory($tmp)
     try {
         Write-Host "Downloading Grok Claude Bridge from $base ..."
-        $files = @('ask-bot.ps1', 'check-inbox.ps1', 'gcb-install.ps1')
+        $files = @('ask-bot.ps1', 'check-inbox.ps1', 'watch-inbox.ps1', 'gcb-install.ps1')
         $chatFiles = @('chat-install.ps1', 'chat/bridge_chat.py', 'chat/stream_fmt.py', 'chat/watch-claude.ps1',
                        'chat/start-bridge-chat.bat', 'chat/watch-claude.bat', 'chat/create-shortcut.ps1', 'chat/README.md')
         $chatDir = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'GrokClaudeBridge-Chat')

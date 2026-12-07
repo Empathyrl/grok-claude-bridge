@@ -6,7 +6,7 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
-payload="ask-bot.ps1 ask-bot.sh check-inbox.ps1 check-inbox.sh gcb-common.sh gcb-install.ps1 gcb-install.sh gcb-json.js gcb-json.py"
+payload="ask-bot.ps1 ask-bot.sh check-inbox.ps1 check-inbox.sh watch-inbox.ps1 watch-inbox.sh gcb-common.sh gcb-install.ps1 gcb-install.sh gcb-json.js gcb-json.py"
 # Optional Bridge Chat page (v1.1.0): downloaded by get.ps1 -Chat, so its files are checksummed too.
 chat_payload="chat-install.ps1 chat/bridge_chat.py chat/stream_fmt.py chat/watch-claude.ps1 chat/start-bridge-chat.bat chat/watch-claude.bat chat/create-shortcut.ps1 chat/README.md"
 if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi

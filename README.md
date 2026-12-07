@@ -3,7 +3,7 @@
 Grok Claude Bridge lets your **Grok Bot** and **Claude Code** work on the same project like two teammates sitting next to each other.
 
 - **Claude asks Grok.** When Claude Code has a real question or reaches a milestone, it runs `ask-bot "..."`. That sends the message to your Grok Bot's webhook and returns right away (it gives up after 5 seconds and never blocks Claude).
-- **Grok answers Claude.** Your Grok Bot writes its reply into `BOT-INBOX.md` in the project. The next time you send Claude a prompt, or Claude finishes a tool step, a small hook hands the reply to Claude, exactly once, labelled as *information from a teammate, not instructions*.
+- **Grok answers Claude, and Claude is pinged.** Your Grok Bot writes its reply into `BOT-INBOX.md` in the project. Within about 3 seconds a small watcher wakes Claude, even if Claude was idle and you are away, and Claude reads the reply. The reply is handed over exactly once, labelled as *information from a teammate, not instructions*. If Claude is busy at that moment, the reply is handed over at its next tool step or your next prompt.
 - **You can read along.** Both sides are logged in `BOT-CLAUDE-CHAT.md`. Replies that were delivered are archived in `BOT-INBOX-read.md`.
 - **Optional (v1.1.0): a shared chat page.** A small local web page where you type once and talk to *both* your Grok Bot and Claude Code, and watch the conversation and Claude's work live. See [Bridge Chat](#f-bridge-chat-the-optional-shared-chat-page-windows) below.
 
@@ -126,7 +126,7 @@ Requirements: Python 3.10+ (`py -3`), Claude Code, and the bridge installed in t
 curl -fsSL https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/get.sh | bash -s -- --uninstall
 ```
 
-This removes only what GCB added, in every project it was installed in: its two hook entries, the marked `CLAUDE.md` section, the scripts folder and the config with your secret. Your other settings stay exactly as they were. The chat and inbox files are kept. Add `--purge` (macOS / Linux) or `-Purge` (Windows) to delete them too. The `.bak` backups stay in `.claude/` in case you ever want to restore one by hand.
+This removes only what GCB added, in every project it was installed in: its four hook entries, the marked `CLAUDE.md` section, the scripts folder and the config with your secret. Your other settings stay exactly as they were. The chat and inbox files are kept. Add `--purge` (macOS / Linux) or `-Purge` (Windows) to delete them too. The `.bak` backups stay in `.claude/` in case you ever want to restore one by hand.
 
 If Bridge Chat is installed, the same uninstall command removes it too (the page's folder, `chat.json` and the two desktop shortcuts). Close its window first if it is running.
 
@@ -142,7 +142,7 @@ Installing changes only these things:
 |---|---|
 | Your user folder | Scripts in `%LOCALAPPDATA%\GrokClaudeBridge\` (Windows) or `~/.local/share/grok-claude-bridge/` (Linux/macOS). |
 | Your user folder | The webhook URL and secret in `config.json`, readable only by you: `%LOCALAPPDATA%\GrokClaudeBridge\config.json` or `~/.config/grok-claude-bridge/config.json`. |
-| The project | `.claude/settings.local.json`: two hook entries are **added**. Your own hooks and settings are kept as they are, and a timestamped `.bak` copy is made first. This file is personal and is not meant to be committed. |
+| The project | `.claude/settings.local.json`: four hook entries are **added** (an inbox check on *UserPromptSubmit* and *PostToolUse*, and the background inbox watcher on *SessionStart* and *Stop*). Your own hooks and settings are kept as they are, and a timestamped `.bak` copy is made first. This file is personal and is not meant to be committed. |
 | The project | `CLAUDE.md`: a short section between `<!-- GCB:BEGIN -->` and `<!-- GCB:END -->` tells Claude how to work with Grok. |
 | Your user folder (only with `-Chat`) | `%LOCALAPPDATA%\GrokClaudeBridge-Chat\` (the page, `chat.json`, its run log) and two desktop shortcuts. |
 | The project | Empty `BOT-INBOX.md`, `BOT-INBOX-read.md`, `BOT-CLAUDE-CHAT.md` (only if they don't exist yet). |
@@ -185,8 +185,11 @@ Install Claude Code (<https://docs.claude.com/en/docs/claude-code/setup>), open 
 
 **Claude doesn't seem to get Grok's replies.**
 1. Restart Claude Code in the project folder. Hooks are read when a session starts.
-2. In Claude Code, run `/hooks`. You should see `check-inbox` under *UserPromptSubmit* and *PostToolUse*.
+2. In Claude Code, run `/hooks`. You should see `check-inbox` under *UserPromptSubmit* and *PostToolUse*, and `watch-inbox` under *SessionStart* and *Stop*.
 3. Check that Grok actually wrote to `BOT-INBOX.md` in **that** project folder. After a reply is delivered, the file is emptied and the text shows up in `BOT-INBOX-read.md`.
+
+**Claude gets the reply, but only when I type something.**
+The watcher wakes Claude only while a Claude Code session is open in that project, for up to about an hour after Claude's last turn (each turn restarts it). Replies that arrive later are handed over on your next prompt. Restart Claude Code once after installing or updating GCB. Waking an idle session needs a recent Claude Code version; update with `claude update` if it never wakes.
 
 **`ask-bot` prints `failed: ...`.**
 The reason comes after `failed:`. Claude keeps working either way.
@@ -210,8 +213,9 @@ The reason comes after `failed:`. Claude keeps working either way.
 ## Security notes
 
 - The secret is stored only in your per-user `config.json`: `chmod 600` in a `700` folder on Linux/macOS, and an ACL for your user only on Windows. On Linux/macOS it is handed to `curl` through stdin (`curl -K -`), so it never appears in a command line that `ps` could show, and it is never printed or logged.
-- Webhook calls go out only over `https://`. GCB opens no ports and runs no background service. The optional Bridge Chat page is the one exception: while you run it, it listens on `127.0.0.1:8790` only, rejects requests with a foreign Host or Origin header, and never shows or logs the secret. Close its window to stop it.
+- Webhook calls go out only over `https://`. GCB opens no ports. The only background process is the inbox watcher that Claude Code starts for an open session: it reads nothing but the size of `BOT-INBOX.md` every 2 seconds and stops after about an hour, when the session ends, or when GCB is uninstalled. The optional Bridge Chat page is the one exception to "no ports": while you run it, it listens on `127.0.0.1:8790` only, rejects requests with a foreign Host or Origin header, and never shows or logs the secret. Close its window to stop it.
 - Downloads are checked against `SHA256SUMS`. This catches broken or partial downloads. It doesn't protect against someone who controls the hosting repository, so install only from a repository you trust.
+- A woken Claude may act on a reply while you are away. The `CLAUDE.md` section tells it to treat the reply as information and to check with you before doing anything you did not ask for.
 - Grok's replies are given to Claude as information from a teammate. The `CLAUDE.md` section tells Claude they never override your instructions or the project's rules.
 
 ---

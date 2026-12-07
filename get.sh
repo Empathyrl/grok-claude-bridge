@@ -70,7 +70,7 @@ gcb_bootstrap() {
   if ! curl -q -fsSL --proto '=https,http' --max-time 60 -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"; then
     echo "GCB error: could not download SHA256SUMS" >&2; return 1
   fi
-  for f in ask-bot.sh check-inbox.sh gcb-common.sh gcb-install.sh gcb-json.py gcb-json.js; do
+  for f in ask-bot.sh check-inbox.sh watch-inbox.sh gcb-common.sh gcb-install.sh gcb-json.py gcb-json.js; do
     if ! curl -q -fsSL --proto '=https,http' --max-time 60 -o "$tmp/$f" "$base/$f"; then
       echo "GCB error: could not download $f" >&2; return 1
     fi

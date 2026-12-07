@@ -157,9 +157,9 @@ class Sandbox:
         """Copy the payload into both per-user folders (for tests that skip the installer)."""
         os.makedirs(self.data_dir, exist_ok=True)
         os.makedirs(self.win_dir, exist_ok=True)
-        for f in ("ask-bot.sh", "check-inbox.sh", "gcb-common.sh", "gcb-json.py", "gcb-json.js"):
+        for f in ("ask-bot.sh", "check-inbox.sh", "watch-inbox.sh", "gcb-common.sh", "gcb-json.py", "gcb-json.js"):
             shutil.copy(os.path.join(REPO, f), self.data_dir)
-        for f in ("ask-bot.ps1", "check-inbox.ps1"):
+        for f in ("ask-bot.ps1", "check-inbox.ps1", "watch-inbox.ps1"):
             shutil.copy(os.path.join(REPO, f), self.win_dir)
 
     def run(self, args, stdin=None, env=None, cwd=None, timeout=60):

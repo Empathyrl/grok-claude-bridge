@@ -845,6 +845,7 @@ def _claude_once(prompt, flag, sid):
     env = dict(os.environ)
     env["PATH"] = CLAUDE_BIN_DIR + os.pathsep + env.get("PATH", "")
     env.pop("CLAUDECODE", None)          # allow running even if launched from a Claude session
+    env["GCB_NO_WATCH"] = "1"            # this page nudges Claude itself; no inbox watcher for its runs
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     proc = subprocess.Popen(args, cwd=PROJECT, env=env, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)

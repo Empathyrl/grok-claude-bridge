@@ -132,9 +132,9 @@ Windows `AppendAllText` does this by itself, on Linux/macOS `>>` does.
 1. Install GCB in a project (see README.md) and start Claude Code in that folder.
 2. Ask Claude: *"Use ask-bot to ask Grok Bot what files are in this project."*
    Claude should print `sent`, and the question appears in `BOT-CLAUDE-CHAT.md`.
-3. When your routine has run, the answer is in `BOT-INBOX.md`. Send Claude any prompt.
-   The answer is handed to Claude, `BOT-INBOX.md` is emptied, and the reply moves to
-   `BOT-INBOX-read.md`.
+3. When your routine has run, the answer is in `BOT-INBOX.md`. Within about 3 seconds Claude
+   is woken by a "Grok Bot has sent a new reply" notice and reads it, without you typing anything.
+   `BOT-INBOX.md` is emptied, and the reply moves to `BOT-INBOX-read.md`.
 
 If Claude prints `failed: HTTP 401` or `403`, the secret in GCB doesn't match the one in the
 routine. Run the GCB installer again and enter the right one.

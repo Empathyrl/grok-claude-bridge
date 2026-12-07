@@ -69,7 +69,8 @@ finally:
     except OSError: pass
 rec = {"argv": sys.argv[1:], "cwd": os.getcwd(), "prompt": prompt, "start": start,
        "end": time.time(), "overlap": overlap,
-       "path0": os.environ.get("PATH", "").split(os.pathsep)[0]}
+       "path0": os.environ.get("PATH", "").split(os.pathsep)[0],
+       "no_watch": os.environ.get("GCB_NO_WATCH")}
 with open(os.path.join(d, "calls.jsonl"), "a", encoding="utf-8") as f:
     f.write(json.dumps(rec) + "\n")
 if mode == "fail":
@@ -733,6 +734,7 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(a[a.index(flag) + 1], val)
         self.assertIn("Pat just wrote in the shared chat page: " + msg, c["prompt"])
         self.assertTrue(c["path0"].endswith(os.path.join(".local", "bin")))
+        self.assertEqual(c["no_watch"], "1")   # the bridge watcher stays off for page runs
         chat = self.env.chat().decode("utf-8")
         self.assertRegex(chat, r"### \[[0-9TZ:-]+\] Claude → Pat\n\nFake Claude reply #0 ✓\n\n$")
 
