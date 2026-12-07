@@ -1,1 +1,2 @@
-*.bat text eol=crlf
+# Keep the .bat launchers byte-for-byte (CRLF) so the SHA256SUMS checksums match what GitHub serves.
+*.bat -text

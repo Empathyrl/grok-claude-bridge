@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.1.1
+- Fix: `get.ps1 -Chat` failed with "checksum mismatch for chat/start-bridge-chat.bat" because git converted the line endings of the `.bat` launchers. They are now stored byte-for-byte (`.gitattributes`). v1.1.0 is otherwise identical; use v1.1.1.
+
 ## v1.1.0
 - New, optional **Bridge Chat** page (Windows): a local shared chat where you talk to your Grok Bot and Claude Code at once, with a live "Claude is working..." panel, an "is thinking..." indicator for your bot, and a **Watch Claude** window. Install with `get.ps1 -Chat`. See the README.
 - The hook now leaves an empty `BOT-INBOX.md` behind after delivering, so a routine that checks for the file never sees it missing.
