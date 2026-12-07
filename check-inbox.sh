@@ -36,6 +36,8 @@ done
 if [ -s "$gcb_d/BOT-INBOX.md" ]; then
   n="$gcb_d/.gcb-inbox-$now-$$-$RANDOM.tmp"
   mv -f -- "$gcb_d/BOT-INBOX.md" "$n" 2>/dev/null && claims+=("$n")
+  # Leave an empty inbox behind, so a routine that checks "does BOT-INBOX.md exist?" never sees it missing.
+  [ -e "$gcb_d/BOT-INBOX.md" ] || : > "$gcb_d/BOT-INBOX.md" 2>/dev/null || true
 fi
 [ ${#claims[@]} -gt 0 ] || exit 0
 

@@ -9,6 +9,8 @@
 | `ask-bot.sh` / `ask-bot.ps1` | Claude → Grok. POSTs `{"text":"ASK: …","project":"<abs path>"}` with `Authorization: Bearer`. 5 s total budget, always exits 0, prints `sent` or `failed: <reason>`, and appends `### [ts] Claude → Bot` to BOT-CLAUDE-CHAT.md. The message can be an argument or come on stdin. |
 | `check-inbox.sh` / `check-inbox.ps1` | Grok → Claude hook for UserPromptSubmit and PostToolUse. The fast no-op path starts no child process. Otherwise it atomically renames BOT-INBOX.md to a claim file, waits for any in-flight append to settle, emits `hookSpecificOutput.additionalContext`, archives to BOT-INBOX-read.md, logs to the chat, and deletes the claim. Stale claims from a killed hook are recovered. |
 | `gcb-common.sh`, `gcb-json.py`, `gcb-json.js` | JSON on Linux/macOS without jq: `python3`, then `node`, then macOS `osascript -l JavaScript` (JXA). Rewrites keep key order, indent style, CRLF, BOM and the trailing newline, so uninstall restores the original bytes. |
+| `chat-install.ps1` | Windows installer for the optional Bridge Chat page (v1.1.0). `get.ps1 -Chat` downloads it plus the `chat/` files (all verified against `SHA256SUMS`) and runs it as a script block after the normal install. It copies the page to `%LOCALAPPDATA%\GrokClaudeBridge-Chat`, writes `chat.json` (`project`, `user`, `bot`), and runs `create-shortcut.ps1` in a child `powershell -ExecutionPolicy Bypass`. `-Uninstall` removes the folder and the two desktop shortcuts. |
+| `chat/` | The Bridge Chat page: `bridge_chat.py` (Python 3 stdlib web app on 127.0.0.1:8790), `stream_fmt.py` (turns `claude -p --output-format stream-json` into readable lines), `watch-claude.ps1` (tails the run log in a Windows Terminal window), `start-bridge-chat.bat`, `watch-claude.bat`, `create-shortcut.ps1`, `README.md`, and `test_bridge_chat.py`. |
 | `SHA256SUMS`, `tools/build.sh` | Checksum manifest of the payload, and the script that regenerates it plus the release zip. |
 | `README.md`, `BOT-SETUP.md` | Install, uninstall, flags, troubleshooting, and Grok-side setup with a copy-paste routine prompt. |
 | `tests/` | `run_tests.py` and `gcb_testlib.py` (stdlib only: mock webhook, hanging socket, static file server, all on 127.0.0.1 with random ports, plus a PTY driver) and `ps51_compat.ps1` (AST check). |
@@ -44,6 +46,7 @@ The one-liners download from:
 
 ```bash
 python3 tests/run_tests.py
+python3 chat/test_bridge_chat.py      # Bridge Chat page (py -3 on Windows); fake webhook and fake claude, no network
 ```
 
 Python 3 stdlib only. PowerShell tests run if `pwsh` is installed. Tests start only local mock servers on 127.0.0.1; they do not call a real webhook.
@@ -64,6 +67,11 @@ The four tests that were not run need other machines or a live Claude Code login
 The PowerShell scripts in that run executed under pwsh 7 on Linux. Windows PowerShell 5.1 is covered by the static AST check in T0d.
 
 ## Design decisions
+
+- **The hook leaves an empty `BOT-INBOX.md` behind (v1.1.0).** After the atomic claim (rename), the hook recreates an empty inbox, because a routine that checks "does `BOT-INBOX.md` exist?" used to drop replies in the instant the file was missing. `BOT-SETUP.md` also tells the routine to create a missing file. The chat page additionally recreates an empty inbox once a second.
+- **Bridge Chat is separate from the bridge.** It lives in `chat/`, installs to its own folder (`GrokClaudeBridge-Chat`), and reuses only the webhook config and the chat/inbox files. Removing it never touches the bridge. It adds no dependencies (Python stdlib only).
+- **Bridge Chat guards.** One Claude run at a time; messages that arrive during a run are coalesced into one follow-up run; only a message typed in the page can start a webhook call or a run, so Ava/Claude replies can never trigger each other. Each nudge runs `claude -p` in a dedicated session (`--session-id`, then `--resume`) with read-only tools. The server binds to 127.0.0.1 only and checks Host and Origin on every request.
+- **Why the Watch window uses `wt -w new`.** From a service-like parent process a plain `Start-Process powershell` can end up in a hidden or minimized console; `wt.exe -w new` reliably opens a visible window on the interactive desktop.
 
 - **Plain http only for loopback.** `ask-bot` accepts plain `http://` only for 127.0.0.1/localhost, so the tests can use local mocks. The installer accepts `https://` only.
 - **Test-only download override.** The `GCB_BASE_URL` environment variable overrides the download base, so tests can use the local file server.

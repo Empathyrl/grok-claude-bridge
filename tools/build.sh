@@ -7,15 +7,17 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
 payload="ask-bot.ps1 ask-bot.sh check-inbox.ps1 check-inbox.sh gcb-common.sh gcb-install.ps1 gcb-install.sh gcb-json.js gcb-json.py"
+# Optional Bridge Chat page (v1.1.0): downloaded by get.ps1 -Chat, so its files are checksummed too.
+chat_payload="chat-install.ps1 chat/bridge_chat.py chat/stream_fmt.py chat/watch-claude.ps1 chat/start-bridge-chat.bat chat/watch-claude.bat chat/create-shortcut.ps1 chat/README.md"
 if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi
 # shellcheck disable=SC2086
-$sum $payload > SHA256SUMS
+$sum $payload $chat_payload > SHA256SUMS
 echo "Wrote SHA256SUMS"
 
 rm -rf dist
 mkdir -p dist
 files=""
-for f in get.ps1 get.sh $payload SHA256SUMS README.md BOT-SETUP.md DEVELOPMENT.md LICENSE tools/build.sh; do
+for f in get.ps1 get.sh $payload $chat_payload chat/test_bridge_chat.py SHA256SUMS README.md BOT-SETUP.md DEVELOPMENT.md LICENSE tools/build.sh; do
   if [ -f "$f" ]; then files="$files $f"; else echo "warning: $f missing, not zipped" >&2; fi
 done
 tests=$(find tests -type f \( -name '*.py' -o -name '*.ps1' -o -name '*.sh' \) ! -path '*/__pycache__/*' | sort)

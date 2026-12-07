@@ -132,6 +132,25 @@ def t_sums():
         check(got == h, "stale checksum for %s (run tools/build.sh)" % name)
 
 
+@test("T0e Bridge Chat files exist, are checksummed, and are free of personal data")
+def t_chat_files():
+    sums = read(os.path.join(REPO, "SHA256SUMS"))
+    for f in ("chat-install.ps1", "chat/bridge_chat.py", "chat/stream_fmt.py", "chat/watch-claude.ps1",
+              "chat/start-bridge-chat.bat", "chat/watch-claude.bat", "chat/create-shortcut.ps1", "chat/README.md"):
+        check(os.path.exists(os.path.join(REPO, f)), "%s missing" % f)
+        check(f in sums.split(), "%s is not in SHA256SUMS" % f)
+    bad = re.compile(r"sexton|\binvo\b|156c9f87|api2\.cursor|C:\\Users\\[A-Za-z]|underwriting", re.I)
+    for root, _dirs, files in os.walk(REPO):
+        if ".git" in root.split(os.sep) or "dist" in root.split(os.sep):
+            continue
+        for fn in files:
+            if fn.endswith((".pyc", ".zip")) or fn == "run_tests.py":
+                continue
+            txt = read(os.path.join(root, fn), "rb").decode("utf-8", "replace")
+            m = bad.search(txt)
+            check(not m, "%s contains personal-looking text: %r" % (os.path.join(root, fn), m and m.group(0)))
+
+
 @test("T0b bash -n syntax check of all .sh files")
 def t_bash_n():
     for f in ("get.sh", "ask-bot.sh", "check-inbox.sh", "gcb-common.sh", "gcb-install.sh", "tools/build.sh"):
@@ -154,7 +173,8 @@ def t_bash32():
 @test("T0d PowerShell: parse + Windows PowerShell 5.1 compatibility check (AST) + ASCII-only")
 def t_ps51():
     need_pwsh()
-    files = [os.path.join(REPO, f) for f in ("get.ps1", "ask-bot.ps1", "check-inbox.ps1", "gcb-install.ps1")]
+    files = [os.path.join(REPO, f) for f in ("get.ps1", "ask-bot.ps1", "check-inbox.ps1", "gcb-install.ps1",
+                                                  "chat-install.ps1", "chat/create-shortcut.ps1", "chat/watch-claude.ps1")]
     for f in files:
         data = read(f, "rb")
         check(all(b < 128 for b in data), "%s must be ASCII-only (5.1 reads BOM-less files as ANSI)" % f)
@@ -272,8 +292,8 @@ def t3a():
             check(ev == "PostToolUse", "hookEventName %r" % ev)
             check(text == reply, "%s delivered %r" % (label, text))
             check(r.out.isascii(), "hook JSON should be ASCII-escaped")
-            check(not os.path.exists(sb.p("BOT-INBOX.md")) or os.path.getsize(sb.p("BOT-INBOX.md")) == 0,
-                  "inbox not cleared")
+            check(os.path.exists(sb.p("BOT-INBOX.md")) and os.path.getsize(sb.p("BOT-INBOX.md")) == 0,
+                  "inbox should be left behind as an empty file (never missing), v1.1.0")
             check(not [f for f in os.listdir(sb.project) if f.startswith(".gcb-inbox-")], "claim file left")
             check(read(sb.p("BOT-INBOX-read.md")).count(reply) == 1, "not archived once")
             check("Bot %s Claude" % ARROW in read(sb.p("BOT-CLAUDE-CHAT.md")), "chat not logged")
@@ -583,11 +603,12 @@ def t8a():
         srv = StaticServer(_site(sb))
         try:
             base = srv.base + "/main"
-            r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --yes --project "$P" '
+            r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --yes --chat --chat-user Pat --project "$P" '
                             '--webhook-url https://example.invalid/hook'],
                            env={"U": base, "P": sb.project, "GCB_BASE_URL": base, "GCB_SECRET": CANARY}))
             check(r.returncode == 0, r.out + r.err)
             check("Checksums OK." in r.out, r.out)
+            check("Windows installer only" in r.out, "--chat note missing: " + r.out)
             _assert_installed(sb)
             check(read(os.path.join(sb.data_dir, "VERSION")).strip() == "latest", "VERSION")
             r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --uninstall --yes'],
@@ -638,7 +659,7 @@ def t8c():
         try:
             base = srv.base + "/main"
             env = {"GCB_BASE_URL": base, "GCB_SECRET": CANARY, "U": base, "P": sb.project}
-            r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --yes --project "$P" '
+            r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --yes --chat --chat-user Pat --project "$P" '
                             '--webhook-url https://example.invalid/hook'], env=env))
             check(r.returncode != 0 and "checksum mismatch" in r.err, "bad checksum must abort: " + r.out + r.err)
             check(not os.path.exists(sb.data_dir) and os.listdir(sb.project) == [], "changes after a bad checksum")
@@ -652,7 +673,7 @@ def t8c():
         srv = StaticServer(_site(sb))
         try:
             base = srv.base + "/main"
-            r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --yes --project "$P" '
+            r = log(sb.run(["bash", "-c", 'curl -fsSL "$U/get.sh" | bash -s -- --yes --chat --chat-user Pat --project "$P" '
                             '--webhook-url https://example.invalid/hook'],
                            env={"GCB_BASE_URL": base, "GCB_SECRET": CANARY, "U": base, "P": sb.project}))
             check(r.returncode != 0 and "docs.claude.com/en/docs/claude-code" in r.out, r.out)

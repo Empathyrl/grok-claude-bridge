@@ -1,7 +1,8 @@
 # Grok Claude Bridge (GCB) - bootstrap for Windows (Windows PowerShell 5.1 or PowerShell 7).
 #   irm https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/get.ps1 | iex
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/get.ps1))) -Yes -Project C:\code\app -WebhookUrl https://...
-# Parameters: -Project DIR  -WebhookUrl URL  -Version REF  -Uninstall [-Purge]  -Yes
+# Parameters: -Project DIR  -WebhookUrl URL  -Version REF  -Chat [-ChatUser NAME]  -Uninstall [-Purge]  -Yes
+# -Chat also installs the optional Bridge Chat page (a local shared-chat web page, Windows only).
 # The secret comes only from the GCB_SECRET environment variable or a hidden prompt.
 # Works with the default execution policy and without admin rights: the installer
 # is loaded as a script block, never run as a .ps1 file. ASCII-only source.
@@ -9,13 +10,15 @@ param(
     [string]$Project,
     [string]$WebhookUrl,
     [string]$Version,
+    [switch]$Chat,
+    [string]$ChatUser,
     [switch]$Uninstall,
     [switch]$Purge,
     [switch]$Yes
 )
 
 function Invoke-GcbBootstrap {
-    param([string]$Project, [string]$WebhookUrl, [string]$Version, [switch]$Uninstall, [switch]$Purge, [switch]$Yes)
+    param([string]$Project, [string]$WebhookUrl, [string]$Version, [switch]$Chat, [string]$ChatUser, [switch]$Uninstall, [switch]$Purge, [switch]$Yes)
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads very slow in 5.1
 
@@ -52,6 +55,12 @@ function Invoke-GcbBootstrap {
     try {
         Write-Host "Downloading Grok Claude Bridge from $base ..."
         $files = @('ask-bot.ps1', 'check-inbox.ps1', 'gcb-install.ps1')
+        $chatFiles = @('chat-install.ps1', 'chat/bridge_chat.py', 'chat/stream_fmt.py', 'chat/watch-claude.ps1',
+                       'chat/start-bridge-chat.bat', 'chat/watch-claude.bat', 'chat/create-shortcut.ps1', 'chat/README.md')
+        $chatDir = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'GrokClaudeBridge-Chat')
+        # Uninstall only needs the chat installer when the chat page is actually installed.
+        if ($Chat -and -not $Uninstall) { $files = $files + $chatFiles }
+        elseif ($Uninstall -and [System.IO.Directory]::Exists($chatDir)) { $files = $files + @('chat-install.ps1') }
         try {
             Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile ([System.IO.Path]::Combine($tmp, 'SHA256SUMS'))
         } catch { Write-Host 'GCB error: could not download SHA256SUMS'; return }
@@ -61,7 +70,8 @@ function Invoke-GcbBootstrap {
             if ($m.Success) { $sums[$m.Groups[2].Value] = $m.Groups[1].Value.ToLowerInvariant() }
         }
         foreach ($f in $files) {
-            $out = [System.IO.Path]::Combine($tmp, $f)
+            $out = [System.IO.Path]::Combine($tmp, $f.Replace('/', '\'))
+            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($out))
             try { Invoke-WebRequest -UseBasicParsing -Uri "$base/$f" -OutFile $out } catch { Write-Host "GCB error: could not download $f"; return }
             $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $out).Hash.ToLowerInvariant()
             if (-not $sums.ContainsKey($f) -or $sums[$f] -ne $got) {
@@ -74,9 +84,15 @@ function Invoke-GcbBootstrap {
         $code = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($tmp, 'gcb-install.ps1'))
         $installer = [scriptblock]::Create($code)
         & $installer -SourceDir $tmp -Project $Project -WebhookUrl $WebhookUrl -Version $Version -Uninstall:$Uninstall -Purge:$Purge -Yes:$Yes
+
+        if (($Chat -and -not $Uninstall) -or ($Uninstall -and [System.IO.Directory]::Exists($chatDir))) {
+            $chatCode = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($tmp, 'chat-install.ps1'))
+            $chatInstaller = [scriptblock]::Create($chatCode)
+            & $chatInstaller -SourceDir $tmp -Project $Project -UserName $ChatUser -Uninstall:$Uninstall -Yes:$Yes
+        }
     } finally {
         try { [System.IO.Directory]::Delete($tmp, $true) } catch { }
     }
 }
 
-Invoke-GcbBootstrap -Project $Project -WebhookUrl $WebhookUrl -Version $Version -Uninstall:$Uninstall -Purge:$Purge -Yes:$Yes
+Invoke-GcbBootstrap -Project $Project -WebhookUrl $WebhookUrl -Version $Version -Chat:$Chat -ChatUser $ChatUser -Uninstall:$Uninstall -Purge:$Purge -Yes:$Yes

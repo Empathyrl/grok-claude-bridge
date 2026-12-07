@@ -5,6 +5,7 @@ Grok Claude Bridge lets your **Grok Bot** and **Claude Code** work on the same p
 - **Claude asks Grok.** When Claude Code has a real question or reaches a milestone, it runs `ask-bot "..."`. That sends the message to your Grok Bot's webhook and returns right away (it gives up after 5 seconds and never blocks Claude).
 - **Grok answers Claude.** Your Grok Bot writes its reply into `BOT-INBOX.md` in the project. The next time you send Claude a prompt, or Claude finishes a tool step, a small hook hands the reply to Claude, exactly once, labelled as *information from a teammate, not instructions*.
 - **You can read along.** Both sides are logged in `BOT-CLAUDE-CHAT.md`. Replies that were delivered are archived in `BOT-INBOX-read.md`.
+- **Optional (v1.1.0): a shared chat page.** A small local web page where you type once and talk to *both* your Grok Bot and Claude Code, and watch the conversation and Claude's work live. See [Bridge Chat](#f-bridge-chat-the-optional-shared-chat-page-windows) below.
 
 ## Install
 
@@ -95,7 +96,23 @@ The zip installer asks the same three questions. You can use the same flags and 
 
 If Claude prints `failed: HTTP 401` or `403`, the secret in GCB doesn't match the one in the routine. Run the installer again and enter the right one. More troubleshooting is below, and [BOT-SETUP.md](BOT-SETUP.md) has a longer walkthrough.
 
-### (f) How to uninstall
+### (f) Bridge Chat: the optional shared chat page (Windows)
+
+Added in v1.1.0. Skip this if you only want the bridge. Install the bridge first (steps above), then add the page with the `-Chat` flag. You can also pass `-Chat` in the very same command:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/get.ps1))) -Chat
+```
+
+What you get: a page at <http://127.0.0.1:8790> (it only listens on your own computer), a **Bridge Chat** shortcut and a **Bridge Chat - Watch Claude** shortcut on your desktop, and an install folder `%LOCALAPPDATA%\GrokClaudeBridge-Chat\`. The installer asks for your name as it should appear in the chat (or use `-ChatUser NAME`).
+
+How it works, in short: you type a message. It is added to `BOT-CLAUDE-CHAT.md` as you, added to `BOT-INBOX.md` for Claude, and sent to your Grok webhook as a message "from you via the shared chat". A background Claude Code run (one at a time, read-only, in its own session) answers you. Your Grok routine answers through the webhook as usual. The page shows both replies, a *Claude is working...* panel with Claude's live steps, and an *is thinking...* indicator while your bot's answer is pending. **Watch Claude** opens a Windows Terminal window that follows the run log.
+
+**Your Grok routine needs a small update** so it knows how to answer messages from the chat page: see *"Messages from the shared chat page"* in [BOT-SETUP.md](BOT-SETUP.md). Without it the page still works for Claude, but your bot may not reply.
+
+Requirements: Python 3.10+ (`py -3`), Claude Code, and the bridge installed in the project. Linux/macOS: the page itself runs (`python3 chat/bridge_chat.py`, see [chat/README.md](chat/README.md)), but the installer, shortcuts and the Watch window are Windows-only for now; `get.sh --chat` just prints a note.
+
+### (g) How to uninstall
 
 **Windows:**
 
@@ -111,6 +128,8 @@ curl -fsSL https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/g
 
 This removes only what GCB added, in every project it was installed in: its two hook entries, the marked `CLAUDE.md` section, the scripts folder and the config with your secret. Your other settings stay exactly as they were. The chat and inbox files are kept. Add `--purge` (macOS / Linux) or `-Purge` (Windows) to delete them too. The `.bak` backups stay in `.claude/` in case you ever want to restore one by hand.
 
+If Bridge Chat is installed, the same uninstall command removes it too (the page's folder, `chat.json` and the two desktop shortcuts). Close its window first if it is running.
+
 You can also run the uninstall flags against the copy from the zip (`gcb-install.ps1 -Uninstall` or `gcb-install.sh --uninstall`).
 
 ---
@@ -125,6 +144,7 @@ Installing changes only these things:
 | Your user folder | The webhook URL and secret in `config.json`, readable only by you: `%LOCALAPPDATA%\GrokClaudeBridge\config.json` or `~/.config/grok-claude-bridge/config.json`. |
 | The project | `.claude/settings.local.json`: two hook entries are **added**. Your own hooks and settings are kept as they are, and a timestamped `.bak` copy is made first. This file is personal and is not meant to be committed. |
 | The project | `CLAUDE.md`: a short section between `<!-- GCB:BEGIN -->` and `<!-- GCB:END -->` tells Claude how to work with Grok. |
+| Your user folder (only with `-Chat`) | `%LOCALAPPDATA%\GrokClaudeBridge-Chat\` (the page, `chat.json`, its run log) and two desktop shortcuts. |
 | The project | Empty `BOT-INBOX.md`, `BOT-INBOX-read.md`, `BOT-CLAUDE-CHAT.md` (only if they don't exist yet). |
 
 Running the installer again is safe. It updates things in place and never adds duplicates. To use the bridge in another project, run the one-liner again from that project.
@@ -148,6 +168,8 @@ Every question can be answered with a flag instead:
 | `--project DIR` | `-Project DIR` | Project folder (default: current folder) |
 | `--webhook-url URL` | `-WebhookUrl URL` | Grok Bot webhook (must start with `https://`) |
 | `--version REF` | `-Version REF` | A git tag or commit to install (default: latest) |
+| `--chat` (note only) | `-Chat` | Also install the optional Bridge Chat page (Windows) |
+| `--chat-user NAME` (ignored) | `-ChatUser NAME` | Your name as shown in the chat page |
 | `--uninstall` | `-Uninstall` | Remove GCB |
 | `--purge` | `-Purge` | With uninstall: also delete the chat/inbox files |
 | `--yes` | `-Yes` | Never ask anything |
@@ -179,6 +201,8 @@ The reason comes after `failed:`. Claude keeps working either way.
 
 **Windows: "running scripts is disabled on this system".** Use the one-liners exactly as shown. They don't need any change to the execution policy. The hook runs with `-ExecutionPolicy Bypass` for that one process only.
 
+**Bridge Chat: my bot doesn't answer in the page.** Check that the routine has the shared-chat rule from [BOT-SETUP.md](BOT-SETUP.md), that `BOT-INBOX.md` and `BOT-CLAUDE-CHAT.md` exist in the project (the page recreates an empty inbox if it goes missing), and that the page's header chip does not say the webhook failed. **Watch Claude** shows what the background Claude run is doing; `bridge_chat.log` in the install folder logs what the page did (never the secret).
+
 **Should I commit the BOT-*.md files?** That's up to you. They contain the conversation between Claude and Grok. Add them to `.gitignore` if you want to keep them private. Never commit `.claude/settings.local.json`.
 
 ---
@@ -186,7 +210,7 @@ The reason comes after `failed:`. Claude keeps working either way.
 ## Security notes
 
 - The secret is stored only in your per-user `config.json`: `chmod 600` in a `700` folder on Linux/macOS, and an ACL for your user only on Windows. On Linux/macOS it is handed to `curl` through stdin (`curl -K -`), so it never appears in a command line that `ps` could show, and it is never printed or logged.
-- Webhook calls go out only over `https://`. GCB opens no ports and runs no background service.
+- Webhook calls go out only over `https://`. GCB opens no ports and runs no background service. The optional Bridge Chat page is the one exception: while you run it, it listens on `127.0.0.1:8790` only, rejects requests with a foreign Host or Origin header, and never shows or logs the secret. Close its window to stop it.
 - Downloads are checked against `SHA256SUMS`. This catches broken or partial downloads. It doesn't protect against someone who controls the hosting repository, so install only from a repository you trust.
 - Grok's replies are given to Claude as information from a teammate. The `CLAUDE.md` section tells Claude they never override your instructions or the project's rules.
 

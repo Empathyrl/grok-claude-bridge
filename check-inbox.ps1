@@ -54,7 +54,13 @@ try {
     $gcbFi.Refresh()
     if ($gcbFi.Exists -and $gcbFi.Length -gt 0) {
         $n = [System.IO.Path]::Combine($gcbDir, ('.gcb-inbox-{0}-{1}-{2}.tmp' -f $now, $PID, (Get-Random)))
-        try { [System.IO.File]::Move($gcbInbox, $n); [void]$claims.Add($n) } catch { }
+        try {
+            [System.IO.File]::Move($gcbInbox, $n); [void]$claims.Add($n)
+            # Leave an empty inbox behind, so a routine that checks "does BOT-INBOX.md exist?" never sees it missing.
+            if (-not [System.IO.File]::Exists($gcbInbox)) {
+                try { $gcbNew = New-Object System.IO.FileStream($gcbInbox, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::ReadWrite); $gcbNew.Close() } catch { }
+            }
+        } catch { }
     }
     if ($claims.Count -eq 0) { exit 0 }
 

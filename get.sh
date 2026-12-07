@@ -2,7 +2,8 @@
 # Grok Claude Bridge (GCB) - bootstrap for Linux and macOS.
 #   curl -fsSL https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/get.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main/get.sh | bash -s -- --yes --project ~/code/app --webhook-url https://...
-# Flags: --project DIR  --webhook-url URL  --version REF  --uninstall [--purge]  --yes
+# Flags: --project DIR  --webhook-url URL  --version REF  --chat  --uninstall [--purge]  --yes
+# --chat is accepted for parity with get.ps1; the Bridge Chat page is Windows-only for now, so here it only prints a note.
 # The secret comes only from the GCB_SECRET environment variable or a hidden prompt.
 # All prompts read from /dev/tty, because stdin is this script itself.
 #
@@ -10,11 +11,20 @@
 # partially downloaded script never runs.
 
 gcb_bootstrap() {
-  local placeholder base version="" uninstall=0 a prev="" tmp f want got sums
+  local placeholder base version="" uninstall=0 a prev="" tmp f want got sums want_chat=0 skip=0 passthru
+  passthru=()
   placeholder="REPO_RAW""_BASE"
   base="${GCB_BASE_URL:-https://raw.githubusercontent.com/Empathyrl/grok-claude-bridge/main}"
 
   for a in "$@"; do
+    # --chat / --chat-user NAME are handled here (Windows-only feature) and not passed on.
+    if [ $skip = 1 ]; then skip=0; continue; fi
+    case "$a" in
+      --chat) want_chat=1; continue ;;
+      --chat-user) skip=1; continue ;;
+      --chat-user=*) continue ;;
+    esac
+    passthru+=("$a")
     case "$prev" in --version) version="$a" ;; esac
     case "$a" in
       --version=*) version="${a#*=}" ;;
@@ -76,7 +86,13 @@ gcb_bootstrap() {
   done
   echo "Checksums OK."
 
-  bash "$tmp/gcb-install.sh" --source-dir "$tmp" "$@"
+  bash "$tmp/gcb-install.sh" --source-dir "$tmp" ${passthru[@]+"${passthru[@]}"}
+  if [ $want_chat = 1 ]; then
+    echo
+    echo "Note: the optional Bridge Chat page installs from the Windows installer only (get.ps1 -Chat)."
+    echo "On Linux/macOS you can still run it by hand: download the release zip and run"
+    echo "  python3 chat/bridge_chat.py   (see chat/README.md)."
+  fi
 }
 
 gcb_bootstrap "$@"
